@@ -6,6 +6,12 @@
 ![MySQL](https://img.shields.io/badge/MySQL-Database-4479A1?logo=mysql)
 ![Cypress](https://img.shields.io/badge/Cypress-E2E_Tests-17202C?logo=cypress)
 
+<br>
+
+> [!TIP]
+> **🚀 Projeto em Produção (Deploy Online):** 
+> [Clique aqui para acessar o Essence Perfumaria](https://essence-store.onrender.com/)
+
 ## 📌 Sobre o Projeto
 **Essence** é uma plataforma de e-commerce responsiva especializada em perfumaria de luxo e nicho. O projeto foi desenvolvido para oferecer uma experiência de compra sensorial e guiada, mitigando as barreiras de confiança através de uma curadoria técnica (Pirâmide Olfativa) e design focado em UX (Mobile-first).
 
