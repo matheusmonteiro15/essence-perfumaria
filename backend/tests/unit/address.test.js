@@ -18,8 +18,8 @@ describe('addressController.getAddresses', () => {
   });
 
   test('Deve listar endereços salvos com sucesso (200)', async () => {
-    const mockEnderecos = [{ id: 1, titulo: 'Casa', cep: '12345-678', principal: 1 }];
-    db.query.mockResolvedValueOnce([mockEnderecos]);
+    const mockEnderecos = [{ id: 1, titulo: 'Casa', cep: '12345-678', principal: true }];
+    db.query.mockResolvedValueOnce({ rows: mockEnderecos });
 
     await addressController.getAddresses(req, res);
 
@@ -51,15 +51,17 @@ describe('addressController.addAddress', () => {
 
   test('Deve marcar como principal se for o primeiro endereço cadastrado', async () => {
     // 1. SELECT existing -> vazio
-    db.query.mockResolvedValueOnce([[]]);
-    // 2. INSERT -> insertId = 10
-    db.query.mockResolvedValueOnce([{ insertId: 10 }]);
-    // 3. SELECT newAddress
-    db.query.mockResolvedValueOnce([[{ id: 10, titulo: 'Trabalho', principal: 1 }]]);
+    db.query.mockResolvedValueOnce({ rows: [] });
+    // 2. INSERT ... RETURNING *
+    db.query.mockResolvedValueOnce({ rows: [{ id: 10, titulo: 'Trabalho', principal: true }] });
 
     await addressController.addAddress(req, res);
 
     expect(req.body.principal).toBe(true);
+    expect(db.query).toHaveBeenLastCalledWith(
+      expect.stringContaining('RETURNING *'),
+      expect.arrayContaining([true])
+    );
     expect(res.status).toHaveBeenCalledWith(201);
   });
 
@@ -67,15 +69,13 @@ describe('addressController.addAddress', () => {
     req.body.principal = true;
 
     // 1. UPDATE outros principal = FALSE
-    db.query.mockResolvedValueOnce([{ affectedRows: 2 }]);
-    // 2. INSERT -> insertId = 11
-    db.query.mockResolvedValueOnce([{ insertId: 11 }]);
-    // 3. SELECT newAddress
-    db.query.mockResolvedValueOnce([[{ id: 11, titulo: 'Trabalho', principal: 1 }]]);
+    db.query.mockResolvedValueOnce({ rowCount: 2, rows: [] });
+    // 2. INSERT ... RETURNING *
+    db.query.mockResolvedValueOnce({ rows: [{ id: 11, titulo: 'Trabalho', principal: true }] });
 
     await addressController.addAddress(req, res);
 
-    expect(db.query).toHaveBeenCalledWith("UPDATE enderecos SET principal = FALSE WHERE usuario_id = ?", [1]);
+    expect(db.query).toHaveBeenCalledWith('UPDATE enderecos SET principal = FALSE WHERE usuario_id = $1', [1]);
     expect(res.status).toHaveBeenCalledWith(201);
   });
 
@@ -103,7 +103,7 @@ describe('addressController.updateAddress', () => {
   });
 
   test('Deve retornar 404 se o endereço não pertencer ao usuário', async () => {
-    db.query.mockResolvedValueOnce([[]]); // SELECT validation vazio
+    db.query.mockResolvedValueOnce({ rows: [] });
 
     await addressController.updateAddress(req, res);
 
@@ -113,13 +113,11 @@ describe('addressController.updateAddress', () => {
 
   test('Deve atualizar endereço e retornar 200', async () => {
     // 1. SELECT validation -> pertence
-    db.query.mockResolvedValueOnce([[{ id: 10 }]]);
+    db.query.mockResolvedValueOnce({ rows: [{ id: 10 }] });
     // 2. UPDATE outros (como é principal)
-    db.query.mockResolvedValueOnce([{ affectedRows: 1 }]);
-    // 3. UPDATE endereço
-    db.query.mockResolvedValueOnce([{ affectedRows: 1 }]);
-    // 4. SELECT updated
-    db.query.mockResolvedValueOnce([[{ id: 10, titulo: 'Casa Atualizado' }]]);
+    db.query.mockResolvedValueOnce({ rowCount: 1, rows: [] });
+    // 3. UPDATE endereço RETURNING *
+    db.query.mockResolvedValueOnce({ rows: [{ id: 10, titulo: 'Casa Atualizado' }] });
 
     await addressController.updateAddress(req, res);
 
@@ -141,7 +139,7 @@ describe('addressController.deleteAddress', () => {
     jest.clearAllMocks();
     req = {
       user: { id: 1 },
-      params: { id: 10 }
+      params: { id: 10 },
     };
     res = {
       status: jest.fn().mockReturnThis(),
@@ -150,7 +148,7 @@ describe('addressController.deleteAddress', () => {
   });
 
   test('Deve retornar 404 se tentar deletar endereço não pertencente ao usuário', async () => {
-    db.query.mockResolvedValueOnce([[]]); // SELECT validation vazio
+    db.query.mockResolvedValueOnce({ rows: [] });
 
     await addressController.deleteAddress(req, res);
 
@@ -159,15 +157,15 @@ describe('addressController.deleteAddress', () => {
 
   test('Deve deletar endereço e retornar 200', async () => {
     // 1. SELECT validation -> pertence
-    db.query.mockResolvedValueOnce([[{ id: 10 }]]);
+    db.query.mockResolvedValueOnce({ rows: [{ id: 10 }] });
     // 2. DELETE
-    db.query.mockResolvedValueOnce([{ affectedRows: 1 }]);
+    db.query.mockResolvedValueOnce({ rowCount: 1, rows: [] });
 
     await addressController.deleteAddress(req, res);
 
-    expect(db.query).toHaveBeenCalledWith("DELETE FROM enderecos WHERE id = ?", [10]);
+    expect(db.query).toHaveBeenCalledWith('DELETE FROM enderecos WHERE id = $1', [10]);
     expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith({ message: "Endereço removido com sucesso." });
+    expect(res.json).toHaveBeenCalledWith({ message: 'Endereço removido com sucesso.' });
   });
 
   test('Deve retornar 500 se houver erro no banco ao deletar', async () => {

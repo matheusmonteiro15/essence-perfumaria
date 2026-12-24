@@ -1,58 +1,56 @@
 const db = require('../config/database');
 
 const dashboardController = {
-
   async getMetrics(req, res) {
     try {
       // Executar todas as queries em paralelo para performance
       const [
-        [faturamentoRows],
-        [totalPedidosRows],
-        [ticketMedioRows],
-        [totalClientesRows],
-        [totalProdutosRows],
-        [totalEstoqueRows],
-        [vendasPorMesRows],
-        [statusPedidosRows],
-        [topCategoriasRows],
-        [topVendidosRows],
-        [topFavoritadosRows],
-        [pedidosRecentesRows],
-        [estoqueBaixoRows],
-        [ultimosLogsRows],
+        faturamentoRes,
+        totalPedidosRes,
+        ticketMedioRes,
+        totalClientesRes,
+        totalProdutosRes,
+        totalEstoqueRes,
+        vendasPorMesRes,
+        statusPedidosRes,
+        topCategoriasRes,
+        topVendidosRes,
+        topFavoritadosRes,
+        pedidosRecentesRes,
+        estoqueBaixoRes,
+        ultimosLogsRes,
       ] = await Promise.all([
-
         // === KPIs ===
         db.query(`SELECT COALESCE(SUM(valor_total), 0) AS faturamento FROM vendas WHERE status IN ('PAGO','PROCESSANDO','ENVIADO','ENTREGUE')`),
-        db.query(`SELECT COUNT(*) AS total FROM vendas`),
+        db.query(`SELECT COUNT(*)::int AS total FROM vendas`),
         db.query(`SELECT COALESCE(AVG(valor_total), 0) AS ticket_medio FROM vendas WHERE status IN ('PAGO','PROCESSANDO','ENVIADO','ENTREGUE')`),
-        db.query(`SELECT COUNT(*) AS total FROM usuarios WHERE tipo_perfil = 'CLIENTE'`),
-        db.query(`SELECT COUNT(*) AS total FROM produtos WHERE ativo = TRUE`),
-        db.query(`SELECT COALESCE(SUM(estoque_qtd), 0) AS total FROM produto_variacoes`),
+        db.query(`SELECT COUNT(*)::int AS total FROM usuarios WHERE tipo_perfil = 'CLIENTE'`),
+        db.query(`SELECT COUNT(*)::int AS total FROM produtos WHERE ativo = TRUE`),
+        db.query(`SELECT COALESCE(SUM(estoque_qtd), 0)::int AS total FROM produto_variacoes`),
 
         // === Gráficos ===
         // Vendas por mês (últimos 12 meses)
         db.query(`
-          SELECT 
-            DATE_FORMAT(data, '%Y-%m') AS mes,
-            COUNT(*) AS quantidade,
-            COALESCE(SUM(valor_total), 0) AS faturamento
-          FROM vendas 
-          WHERE data >= DATE_SUB(NOW(), INTERVAL 12 MONTH)
-          GROUP BY DATE_FORMAT(data, '%Y-%m')
+          SELECT
+            TO_CHAR(data, 'YYYY-MM') AS mes,
+            COUNT(*)::int AS quantidade,
+            COALESCE(SUM(valor_total), 0)::float AS faturamento
+          FROM vendas
+          WHERE data >= NOW() - INTERVAL '12 months'
+          GROUP BY TO_CHAR(data, 'YYYY-MM')
           ORDER BY mes ASC
         `),
 
         // Status dos pedidos
         db.query(`
-          SELECT status, COUNT(*) AS quantidade 
-          FROM vendas 
+          SELECT status, COUNT(*)::int AS quantidade
+          FROM vendas
           GROUP BY status
         `),
 
         // Top 5 categorias mais vendidas
         db.query(`
-          SELECT c.nome AS categoria, SUM(iv.quantidade) AS total_vendido
+          SELECT c.nome AS categoria, SUM(iv.quantidade)::int AS total_vendido
           FROM itens_venda iv
           JOIN produto_variacoes pv ON iv.variacao_id = pv.id
           JOIN produtos p ON pv.produto_id = p.id
@@ -65,7 +63,7 @@ const dashboardController = {
         // === Tabelas ===
         // Top 10 produtos mais vendidos
         db.query(`
-          SELECT p.nome, m.nome AS marca, SUM(iv.quantidade) AS total_vendido, SUM(iv.quantidade * iv.preco_unitario) AS receita
+          SELECT p.nome, m.nome AS marca, SUM(iv.quantidade)::int AS total_vendido, SUM(iv.quantidade * iv.preco_unitario)::float AS receita
           FROM itens_venda iv
           JOIN produto_variacoes pv ON iv.variacao_id = pv.id
           JOIN produtos p ON pv.produto_id = p.id
@@ -77,7 +75,7 @@ const dashboardController = {
 
         // Top 10 produtos mais favoritados
         db.query(`
-          SELECT p.nome, m.nome AS marca, COUNT(f.id) AS total_favoritos
+          SELECT p.nome, m.nome AS marca, COUNT(f.id)::int AS total_favoritos
           FROM favoritos f
           JOIN produtos p ON f.produto_id = p.id
           JOIN marcas m ON p.marca_id = m.id
@@ -118,28 +116,27 @@ const dashboardController = {
 
       return res.status(200).json({
         kpis: {
-          faturamento: Number(faturamentoRows[0].faturamento),
-          totalPedidos: totalPedidosRows[0].total,
-          ticketMedio: Number(ticketMedioRows[0].ticket_medio),
-          totalClientes: totalClientesRows[0].total,
-          totalProdutos: totalProdutosRows[0].total,
-          totalEstoque: Number(totalEstoqueRows[0].total),
+          faturamento: Number(faturamentoRes.rows[0].faturamento),
+          totalPedidos: Number(totalPedidosRes.rows[0].total),
+          ticketMedio: Number(ticketMedioRes.rows[0].ticket_medio),
+          totalClientes: Number(totalClientesRes.rows[0].total),
+          totalProdutos: Number(totalProdutosRes.rows[0].total),
+          totalEstoque: Number(totalEstoqueRes.rows[0].total),
         },
-        vendasPorMes: vendasPorMesRows,
-        statusPedidos: statusPedidosRows,
-        topCategorias: topCategoriasRows,
-        topVendidos: topVendidosRows,
-        topFavoritados: topFavoritadosRows,
-        pedidosRecentes: pedidosRecentesRows,
-        estoqueBaixo: estoqueBaixoRows,
-        ultimosLogs: ultimosLogsRows,
+        vendasPorMes: vendasPorMesRes.rows,
+        statusPedidos: statusPedidosRes.rows,
+        topCategorias: topCategoriasRes.rows,
+        topVendidos: topVendidosRes.rows,
+        topFavoritados: topFavoritadosRes.rows,
+        pedidosRecentes: pedidosRecentesRes.rows,
+        estoqueBaixo: estoqueBaixoRes.rows,
+        ultimosLogs: ultimosLogsRes.rows,
       });
-
     } catch (error) {
       console.error('Erro ao buscar métricas do dashboard:', error);
       return res.status(500).json({ error: 'Erro ao carregar métricas.' });
     }
-  }
+  },
 };
 
 module.exports = dashboardController;

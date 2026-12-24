@@ -9,6 +9,14 @@ function sanitizeInput(str) {
   return str.replace(/<[^>]*>/g, '').trim();
 }
 
+function getJwtSecret() {
+  if (process.env.JWT_SECRET) return process.env.JWT_SECRET;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('JWT_SECRET não configurado em produção.');
+  }
+  return 'fallback_secret_inseguro';
+}
+
 const authController = {
   // US01: Cadastro de nova conta
   async register(req, res) {
@@ -21,26 +29,26 @@ const authController = {
 
     // VALIDAÇÕES AV3: Formato do email e Segurança da Senha
     if (!email || !email.includes('@')) {
-      return res.status(400).json({ error: "Por favor, forneça um e-mail em formato válido." });
+      return res.status(400).json({ error: 'Por favor, forneça um e-mail em formato válido.' });
     }
-    
+
     if (!senha || senha.length < 8) {
-      return res.status(400).json({ error: "Por motivos de segurança, a senha deve ter no mínimo 8 caracteres." });
+      return res.status(400).json({ error: 'Por motivos de segurança, a senha deve ter no mínimo 8 caracteres.' });
     }
 
     if (!cpf || cpf.length !== 11) {
-      return res.status(400).json({ error: "O CPF do cliente deve conter exatamente 11 dígitos numéricos." });
+      return res.status(400).json({ error: 'O CPF do cliente deve conter exatamente 11 dígitos numéricos.' });
     }
 
     try {
       // 1. Validação: Checar se e-mail ou CPF já existem
-      const [existingUser] = await db.query(
-        "SELECT id FROM usuarios WHERE email = ? OR cpf = ?",
+      const { rows: existingUser } = await db.query(
+        'SELECT id FROM usuarios WHERE email = $1 OR cpf = $2',
         [email, cpf]
       );
 
       if (existingUser.length > 0) {
-        return res.status(409).json({ error: "E-mail ou CPF já cadastrado." });
+        return res.status(409).json({ error: 'E-mail ou CPF já cadastrado.' });
       }
 
       // 2. Hash da senha
@@ -48,20 +56,20 @@ const authController = {
       const senhaHash = await bcrypt.hash(senha, salt);
 
       // 3. Inserir no Banco de Dados
-      const [result] = await db.query(
-        `INSERT INTO usuarios (nome, email, cpf, senha_hash, data_nascimento) 
-         VALUES (?, ?, ?, ?, ?)`,
-        [nome, email, cpf, senhaHash, data_nascimento]
+      const { rows: result } = await db.query(
+        `INSERT INTO usuarios (nome, email, cpf, senha_hash, data_nascimento)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING id`,
+        [nome, email, cpf, senhaHash, data_nascimento || null]
       );
 
       return res.status(201).json({
-        message: "Usuário cadastrado com sucesso!",
-        userId: result.insertId
+        message: 'Usuário cadastrado com sucesso!',
+        userId: result[0].id,
       });
-
     } catch (error) {
       console.error(error);
-      return res.status(500).json({ error: "Erro interno no servidor ao cadastrar." });
+      return res.status(500).json({ error: 'Erro interno no servidor ao cadastrar.' });
     }
   },
 
@@ -72,40 +80,39 @@ const authController = {
     const senha = req.body.senha;
 
     try {
-      const [users] = await db.query("SELECT * FROM usuarios WHERE email = ?", [email]);
-      
+      const { rows: users } = await db.query('SELECT * FROM usuarios WHERE email = $1', [email]);
+
       if (users.length === 0) {
-        return res.status(401).json({ error: "Credenciais inválidas." });
+        return res.status(401).json({ error: 'Credenciais inválidas.' });
       }
 
       const user = users[0];
       const isValidPassword = await bcrypt.compare(senha, user.senha_hash);
-      
+
       if (!isValidPassword) {
-        return res.status(401).json({ error: "Credenciais inválidas." });
+        return res.status(401).json({ error: 'Credenciais inválidas.' });
       }
 
       // 3. Assinar o JWT Token
       const token = jwt.sign(
         { id: user.id, nome: user.nome, tipo_perfil: user.tipo_perfil },
-        process.env.JWT_SECRET || 'fallback_secret_inseguro',
+        getJwtSecret(),
         { expiresIn: '24h' }
       );
 
       return res.status(200).json({
-        message: "Login bem-sucedido!",
+        message: 'Login bem-sucedido!',
         token,
         user: {
           id: user.id,
           nome: user.nome,
           email: user.email,
-          tipo_perfil: user.tipo_perfil
-        }
+          tipo_perfil: user.tipo_perfil,
+        },
       });
-
     } catch (error) {
       console.error(error);
-      return res.status(500).json({ error: "Erro ao fazer login." });
+      return res.status(500).json({ error: 'Erro ao fazer login.' });
     }
   },
 
@@ -114,38 +121,37 @@ const authController = {
     const email = sanitizeInput(req.body.email);
 
     if (!email) {
-      return res.status(400).json({ error: "E-mail não fornecido." });
+      return res.status(400).json({ error: 'E-mail não fornecido.' });
     }
 
     try {
       // Fazemos a query mas não expomos se a conta existe ou não para evitar User Enumeration
-      await db.query("SELECT id FROM usuarios WHERE email = ?", [email]);
-      
-      // Em um cenário real, enviaríamos um e-mail com token/link
-      return res.status(200).json({ message: "Se o e-mail estiver cadastrado, as instruções foram enviadas." });
+      await db.query('SELECT id FROM usuarios WHERE email = $1', [email]);
 
+      // Em um cenário real, enviaríamos um e-mail com token/link
+      return res.status(200).json({ message: 'Se o e-mail estiver cadastrado, as instruções foram enviadas.' });
     } catch (error) {
-      console.error("Erro na recuperação de senha:", error);
-      return res.status(500).json({ error: "Erro interno ao processar a recuperação de senha." });
+      console.error('Erro na recuperação de senha:', error);
+      return res.status(500).json({ error: 'Erro interno ao processar a recuperação de senha.' });
     }
   },
 
   // Busca dados do próprio perfil
   async getMe(req, res) {
     try {
-      const [users] = await db.query(
-        "SELECT id, nome, email, cpf, data_nascimento, tipo_perfil, criado_em FROM usuarios WHERE id = ?", 
+      const { rows: users } = await db.query(
+        'SELECT id, nome, email, cpf, data_nascimento, tipo_perfil, criado_em FROM usuarios WHERE id = $1',
         [req.user.id]
       );
-      
+
       if (users.length === 0) {
-        return res.status(404).json({ error: "Usuário não encontrado." });
+        return res.status(404).json({ error: 'Usuário não encontrado.' });
       }
 
       return res.status(200).json(users[0]);
     } catch (error) {
       console.error(error);
-      return res.status(500).json({ error: "Erro ao buscar dados do perfil." });
+      return res.status(500).json({ error: 'Erro ao buscar dados do perfil.' });
     }
   },
 
@@ -153,20 +159,19 @@ const authController = {
   async updateMe(req, res) {
     const { nome, data_nascimento } = req.body;
     try {
-      await db.query(
-        "UPDATE usuarios SET nome = ?, data_nascimento = ? WHERE id = ?",
+      const { rows: updated } = await db.query(
+        `UPDATE usuarios
+         SET nome = $1, data_nascimento = $2
+         WHERE id = $3
+         RETURNING id, nome, email, cpf, data_nascimento, tipo_perfil`,
         [nome, data_nascimento || null, req.user.id]
-      );
-      const [updated] = await db.query(
-        "SELECT id, nome, email, cpf, data_nascimento, tipo_perfil FROM usuarios WHERE id = ?",
-        [req.user.id]
       );
       return res.status(200).json(updated[0]);
     } catch (error) {
       console.error(error);
-      return res.status(500).json({ error: "Erro ao atualizar perfil." });
+      return res.status(500).json({ error: 'Erro ao atualizar perfil.' });
     }
-  }
+  },
 };
 
 module.exports = authController;

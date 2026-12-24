@@ -4,12 +4,8 @@ const app = require('../../src/app');
 const db = require('../../src/config/database');
 
 jest.mock('../../src/config/database', () => ({
-  query: jest.fn()
+  query: jest.fn(),
 }));
-
-// Como as rotas carregam controllers que podem ter dependências complexas (ex: stripe), 
-// e o foco aqui é testar o /health e /test-db do app.js, a injeção do express por cima é tranquila
-// pois o supertest inicializa o app isoladamente.
 
 describe('App Endpoints', () => {
   beforeEach(() => {
@@ -26,11 +22,11 @@ describe('App Endpoints', () => {
 
   describe('GET /test-db', () => {
     test('Deve retornar tabelas se conectado com sucesso', async () => {
-      const mockTables = [{ Tables_in_db: 'produtos' }];
-      db.query.mockResolvedValueOnce([mockTables]);
+      const mockTables = [{ tablename: 'produtos' }];
+      db.query.mockResolvedValueOnce({ rows: mockTables });
 
       const res = await request(app).get('/test-db');
-      
+
       expect(res.status).toBe(200);
       expect(res.body.status).toBe('Banco Conectado! ✅');
       expect(res.body.tabelas_no_banco).toEqual(mockTables);
@@ -40,9 +36,32 @@ describe('App Endpoints', () => {
       db.query.mockRejectedValueOnce(new Error('DB falhou'));
 
       const res = await request(app).get('/test-db');
-      
+
       expect(res.status).toBe(500);
-      expect(res.body.error).toBe('Ocorreu um erro ao conectar no MySQL.');
+      expect(res.body.error).toBe('Ocorreu um erro ao conectar no PostgreSQL.');
+    });
+  });
+
+  describe('POST /api/products/seed (Segurança)', () => {
+    const originalEnv = process.env.NODE_ENV;
+
+    afterEach(() => {
+      process.env.NODE_ENV = originalEnv;
+    });
+
+    test('Deve bloquear endpoint de seed em produção com status 403', async () => {
+      process.env.NODE_ENV = 'production';
+      const res = await request(app).post('/api/products/seed');
+
+      expect(res.status).toBe(403);
+      expect(res.body.error).toBe('Endpoint de seed desabilitado em produção.');
+    });
+
+    test('Deve exigir autenticação fora de produção (401 sem token)', async () => {
+      process.env.NODE_ENV = 'test';
+      const res = await request(app).post('/api/products/seed');
+
+      expect(res.status).toBe(401);
     });
   });
 });

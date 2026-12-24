@@ -27,14 +27,16 @@ describe('orderController.updateOrderStatus', () => {
     await orderController.updateOrderStatus(req, res);
 
     expect(res.status).toHaveBeenCalledWith(400);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-      error: expect.stringContaining('Status inválido'),
-    }));
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        error: expect.stringContaining('Status inválido'),
+      })
+    );
   });
 
   test('Deve retornar 404 se o pedido não existir', async () => {
     req.body.status = 'ENVIADO';
-    db.query.mockResolvedValueOnce([[]]); // Pedido não encontrado
+    db.query.mockResolvedValueOnce({ rows: [] });
 
     await orderController.updateOrderStatus(req, res);
 
@@ -44,7 +46,7 @@ describe('orderController.updateOrderStatus', () => {
 
   test('Deve retornar 200 e mensagem se o status atual já for igual ao novo status', async () => {
     req.body.status = 'PAGO';
-    db.query.mockResolvedValueOnce([[{ id: 1, status: 'PAGO' }]]); // Status atual é PAGO
+    db.query.mockResolvedValueOnce({ rows: [{ id: 1, status: 'PAGO' }] });
 
     await orderController.updateOrderStatus(req, res);
 
@@ -54,7 +56,7 @@ describe('orderController.updateOrderStatus', () => {
 
   test('Deve retornar 400 se o status atual for ENTREGUE (bloqueio de estado final)', async () => {
     req.body.status = 'CANCELADO';
-    db.query.mockResolvedValueOnce([[{ id: 1, status: 'ENTREGUE' }]]);
+    db.query.mockResolvedValueOnce({ rows: [{ id: 1, status: 'ENTREGUE' }] });
 
     await orderController.updateOrderStatus(req, res);
 
@@ -64,7 +66,7 @@ describe('orderController.updateOrderStatus', () => {
 
   test('Deve retornar 400 se o status atual for CANCELADO (bloqueio de estado final)', async () => {
     req.body.status = 'ENVIADO';
-    db.query.mockResolvedValueOnce([[{ id: 1, status: 'CANCELADO' }]]);
+    db.query.mockResolvedValueOnce({ rows: [{ id: 1, status: 'CANCELADO' }] });
 
     await orderController.updateOrderStatus(req, res);
 
@@ -74,13 +76,13 @@ describe('orderController.updateOrderStatus', () => {
 
   test('Deve atualizar status e registrar log de auditoria ao mudar de PAGO para ENVIADO', async () => {
     req.body.status = 'ENVIADO';
-    db.query.mockResolvedValueOnce([[{ id: 1, status: 'PAGO' }]]); // Status atual
-    db.query.mockResolvedValueOnce([{ affectedRows: 1 }]); // Mock do UPDATE
-    db.query.mockResolvedValueOnce([{ affectedRows: 1 }]); // Mock do INSERT log
+    db.query.mockResolvedValueOnce({ rows: [{ id: 1, status: 'PAGO' }] });
+    db.query.mockResolvedValueOnce({ rowCount: 1, rows: [] });
+    db.query.mockResolvedValueOnce({ rowCount: 1, rows: [] });
 
     await orderController.updateOrderStatus(req, res);
 
-    expect(db.query).toHaveBeenCalledWith('UPDATE vendas SET status = ? WHERE id = ?', ['ENVIADO', 1]);
+    expect(db.query).toHaveBeenCalledWith('UPDATE vendas SET status = $1 WHERE id = $2', ['ENVIADO', 1]);
     expect(db.query).toHaveBeenCalledWith(
       expect.stringContaining('INSERT INTO log_status_pedidos'),
       [1, 'PAGO', 'ENVIADO', 2, 'Admin Tester']

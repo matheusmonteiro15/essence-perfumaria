@@ -30,8 +30,7 @@ describe('reviewController.createReview', () => {
 
   test('Deve retornar 403 se o cliente não tiver comprado o produto', async () => {
     req.body = { produto_id: 1, nota: 5, comentario: 'Muito cheiroso' };
-    // db.query mock para compras retornado vazio
-    db.query.mockResolvedValueOnce([[]]);
+    db.query.mockResolvedValueOnce({ rows: [] });
 
     await reviewController.createReview(req, res);
 
@@ -42,10 +41,8 @@ describe('reviewController.createReview', () => {
 
   test('Deve retornar 201 e salvar a avaliacao se o cliente ja comprou o produto', async () => {
     req.body = { produto_id: 1, nota: 4, comentario: 'Fixação incrível' };
-    // db.query mock para compras retornando uma venda
-    db.query.mockResolvedValueOnce([[{ id: 99 }]]);
-    // db.query mock para a inserção
-    db.query.mockResolvedValueOnce([{ affectedRows: 1 }]);
+    db.query.mockResolvedValueOnce({ rows: [{ id: 99 }] });
+    db.query.mockResolvedValueOnce({ rowCount: 1, rows: [] });
 
     await reviewController.createReview(req, res);
 
@@ -93,22 +90,22 @@ describe('reviewController.canReview', () => {
   });
 
   test('Deve retornar podeAvaliar false se nunca comprou', async () => {
-    db.query.mockResolvedValueOnce([[]]); // Sem compras
-    db.query.mockResolvedValueOnce([[]]); // Sem avaliações
+    db.query.mockResolvedValueOnce({ rows: [] });
+    db.query.mockResolvedValueOnce({ rows: [] });
     await reviewController.canReview(req, res);
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({ podeAvaliar: false, jaAvaliou: false, avaliacaoExistente: null });
   });
 
   test('Deve retornar podeAvaliar true e jaAvaliou true se comprou e avaliou', async () => {
-    db.query.mockResolvedValueOnce([[{ id: 1 }]]); // Comprou
-    db.query.mockResolvedValueOnce([[{ id: 99, nota: 5, comentario: 'Otimo' }]]); // Avaliou
+    db.query.mockResolvedValueOnce({ rows: [{ id: 1 }] });
+    db.query.mockResolvedValueOnce({ rows: [{ id: 99, nota: 5, comentario: 'Otimo' }] });
     await reviewController.canReview(req, res);
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({
       podeAvaliar: true,
       jaAvaliou: true,
-      avaliacaoExistente: { id: 99, nota: 5, comentario: 'Otimo' }
+      avaliacaoExistente: { id: 99, nota: 5, comentario: 'Otimo' },
     });
   });
 });
