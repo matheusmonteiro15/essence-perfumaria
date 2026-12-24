@@ -9,8 +9,9 @@
 <br>
 
 > [!TIP]
-> **🚀 Projeto em Produção (Deploy Online):**
-> [Clique aqui para acessar o Essence Perfumaria](https://essence-store.onrender.com/)
+> **🚀 Projeto em Produção (Deploy Online — Firebase Hosting + Google Cloud Run + Neon PostgreSQL):**
+> [Clique aqui para acessar o Essence Perfumaria](https://essence-perfumaria-2026.web.app/)
+> · [Documentação Swagger da API](https://essence-perfumaria-2026.web.app/api-docs/)
 
 ## 📌 Sobre o Projeto
 **Essence** é uma plataforma de e-commerce responsiva especializada em perfumaria de luxo e nicho. O projeto foi desenvolvido para oferecer uma experiência de compra sensorial e guiada, mitigando as barreiras de confiança através de uma curadoria técnica (Pirâmide Olfativa) e design focado em UX (Mobile-first).
@@ -29,10 +30,11 @@
 
 ## 🛠️ Stack Tecnológica
 
-* **Frontend:** React 19, Vite, Axios, `@stripe/react-stripe-js`, Chart.js, Vanilla CSS.
-* **Backend:** Node.js, Express, `pg` (node-postgres), Stripe API.
-* **Banco de Dados:** PostgreSQL (Relacional, 17 tabelas normalizadas — compatível com PostgreSQL local, Neon, Supabase e Cloud SQL).
+* **Frontend:** React 19, Vite, Axios, `@stripe/react-stripe-js`, Chart.js, Vanilla CSS (hospedado no **Firebase Hosting**).
+* **Backend:** Node.js, Express, `pg` (node-postgres), Stripe API (container Docker no **Google Cloud Run** + **Secret Manager**).
+* **Banco de Dados:** PostgreSQL (Relacional, 17 tabelas normalizadas — hospedado no **Neon PostgreSQL** e compatível com PostgreSQL local e Cloud SQL).
 * **Qualidade e Testes:** Jest, Supertest (Unitários e Integração) e Cypress (Testes End-to-End).
+* **Deploy em Nuvem:** veja o passo a passo completo em [docs/GUIA_DEPLOY_CLOUD_RUN.md](docs/GUIA_DEPLOY_CLOUD_RUN.md).
 
 ---
 

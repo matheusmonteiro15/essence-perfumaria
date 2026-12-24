@@ -2,5 +2,14 @@
 backups/
 .firebase/
 .firebaserc
-*.env
+
+# Dependências locais
+node_modules/
+
+# Variáveis de ambiente e segredos locais
 .env
+.env.*
+*.env
+!.env.example
+!backend/.env.example
+!frontend/.env.example

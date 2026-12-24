@@ -19,8 +19,9 @@ function buildSslConfig() {
 
 function buildClientConfig() {
     const ssl = buildSslConfig();
-    if (process.env.DATABASE_URL) {
-        return { connectionString: process.env.DATABASE_URL, ssl };
+    const connStr = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
+    if (connStr) {
+        return { connectionString: connStr, ssl };
     }
     return {
         host: process.env.DB_SOCKET_PATH || process.env.DB_HOST || '127.0.0.1',

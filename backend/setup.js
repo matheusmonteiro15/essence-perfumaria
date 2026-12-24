@@ -19,8 +19,9 @@ function buildSslConfig() {
 
 function buildClientConfig(databaseOverride) {
     const ssl = buildSslConfig();
-    if (process.env.DATABASE_URL && !databaseOverride) {
-        return { connectionString: process.env.DATABASE_URL, ssl };
+    const connStr = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
+    if (connStr && !databaseOverride) {
+        return { connectionString: connStr, ssl };
     }
     return {
         host: process.env.DB_SOCKET_PATH || process.env.DB_HOST || '127.0.0.1',
@@ -33,7 +34,7 @@ function buildClientConfig(databaseOverride) {
 }
 
 async function ensureDatabaseExists(dbName) {
-    if (process.env.DATABASE_URL) return; // Bancos gerenciados já vêm com o database provisionado
+    if (process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL) return; // Bancos gerenciados já vêm com o database provisionado
 
     if (!/^[a-zA-Z0-9_]+$/.test(dbName)) {
         throw new Error(`Nome de banco inválido: ${dbName}`);

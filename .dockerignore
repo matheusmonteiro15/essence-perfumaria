@@ -24,3 +24,8 @@ last_commit.txt
 firebase.json
 .firebaserc
 .firebaserc.example
+.neon
+neon.ts
+package.json
+package-lock.json
+
