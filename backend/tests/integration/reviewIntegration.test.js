@@ -13,10 +13,7 @@ describe('Integração: Rota de Avaliações', () => {
   let tokenCliente;
 
   beforeAll(() => {
-    // Esconde console.error intencional durante testes
     jest.spyOn(console, 'error').mockImplementation(() => {});
-    
-    // Gerar token mockado de cliente
     tokenCliente = jwt.sign({ id: 10, tipo_perfil: 'CLIENTE' }, secret);
   });
 
@@ -24,11 +21,11 @@ describe('Integração: Rota de Avaliações', () => {
     jest.clearAllMocks();
   });
 
-  test('GET /api/reviews/product/:produto_id - Deve buscar avaliações publicamente sem token', async () => {
-    db.query.mockResolvedValueOnce([[
-      { id: 1, nota: 5, comentario: 'Fragrância marcante', data_avaliacao: '2026-06-01', usuario_nome: 'João' }
-    ]]); // SELECT avaliacoes
-    db.query.mockResolvedValueOnce([[{ media: 5.0, total: 1 }]]); // SELECT media
+  test('GET /api/reviews/:produto_id - Deve buscar avaliações publicamente sem token', async () => {
+    db.query.mockResolvedValueOnce({
+      rows: [{ id: 1, nota: 5, comentario: 'Fragrância marcante', data_avaliacao: '2026-06-01', usuario_nome: 'João' }],
+    });
+    db.query.mockResolvedValueOnce({ rows: [{ media: 5.0, total: 1 }] });
 
     const response = await request(app).get('/api/reviews/1');
 
@@ -47,7 +44,7 @@ describe('Integração: Rota de Avaliações', () => {
   });
 
   test('POST /api/reviews - Deve retornar 403 se o cliente logado não comprou o produto', async () => {
-    db.query.mockResolvedValueOnce([[]]); // Sem compras para o produto 1
+    db.query.mockResolvedValueOnce({ rows: [] });
 
     const response = await request(app)
       .post('/api/reviews')
@@ -59,8 +56,8 @@ describe('Integração: Rota de Avaliações', () => {
   });
 
   test('POST /api/reviews - Deve retornar 201 e salvar avaliação para comprador logado', async () => {
-    db.query.mockResolvedValueOnce([[{ id: 99 }]]); // Encontra a compra
-    db.query.mockResolvedValueOnce([{ affectedRows: 1 }]); // Mock do INSERT
+    db.query.mockResolvedValueOnce({ rows: [{ id: 99 }] });
+    db.query.mockResolvedValueOnce({ rowCount: 1, rows: [] });
 
     const response = await request(app)
       .post('/api/reviews')

@@ -51,7 +51,7 @@ describe('authController', () => {
 
     test('Deve retornar 409 se o email ou cpf já existirem', async () => {
       req.body = { email: 'teste@teste.com', senha: 'password123', cpf: '12345678901' };
-      db.query.mockResolvedValueOnce([[{ id: 1 }]]); // already exists
+      db.query.mockResolvedValueOnce({ rows: [{ id: 1 }] });
       await authController.register(req, res);
       expect(res.status).toHaveBeenCalledWith(409);
       expect(res.json).toHaveBeenCalledWith({ error: 'E-mail ou CPF já cadastrado.' });
@@ -65,11 +65,17 @@ describe('authController', () => {
     });
 
     test('Deve registrar um novo usuário com sucesso', async () => {
-      req.body = { nome: 'João', email: 'joao@teste.com', senha: 'password123', cpf: '12345678901', data_nascimento: '1990-01-01' };
-      db.query.mockResolvedValueOnce([[]]); // Not exists
+      req.body = {
+        nome: 'João',
+        email: 'joao@teste.com',
+        senha: 'password123',
+        cpf: '12345678901',
+        data_nascimento: '1990-01-01',
+      };
+      db.query.mockResolvedValueOnce({ rows: [] });
       bcrypt.genSalt.mockResolvedValueOnce('salt');
       bcrypt.hash.mockResolvedValueOnce('hashedPassword');
-      db.query.mockResolvedValueOnce([{ insertId: 42 }]); // Inserted
+      db.query.mockResolvedValueOnce({ rows: [{ id: 42 }] });
 
       await authController.register(req, res);
       expect(res.status).toHaveBeenCalledWith(201);
@@ -80,7 +86,7 @@ describe('authController', () => {
   describe('login', () => {
     test('Deve retornar 401 se credenciais não existirem no banco', async () => {
       req.body = { email: 'teste@teste.com', senha: 'password123' };
-      db.query.mockResolvedValueOnce([[]]); // not found
+      db.query.mockResolvedValueOnce({ rows: [] });
       await authController.login(req, res);
       expect(res.status).toHaveBeenCalledWith(401);
       expect(res.json).toHaveBeenCalledWith({ error: 'Credenciais inválidas.' });
@@ -88,8 +94,8 @@ describe('authController', () => {
 
     test('Deve retornar 401 se a senha for incorreta', async () => {
       req.body = { email: 'teste@teste.com', senha: 'password123' };
-      db.query.mockResolvedValueOnce([[{ id: 1, senha_hash: 'hash' }]]); // user found
-      bcrypt.compare.mockResolvedValueOnce(false); // bad password
+      db.query.mockResolvedValueOnce({ rows: [{ id: 1, senha_hash: 'hash' }] });
+      bcrypt.compare.mockResolvedValueOnce(false);
       await authController.login(req, res);
       expect(res.status).toHaveBeenCalledWith(401);
       expect(res.json).toHaveBeenCalledWith({ error: 'Credenciais inválidas.' });
@@ -104,8 +110,10 @@ describe('authController', () => {
 
     test('Deve fazer login com sucesso e retornar token', async () => {
       req.body = { email: 'teste@teste.com', senha: 'password123' };
-      db.query.mockResolvedValueOnce([[{ id: 1, nome: 'João', email: 'teste@teste.com', senha_hash: 'hash', tipo_perfil: 'CLIENTE' }]]);
-      bcrypt.compare.mockResolvedValueOnce(true); // good password
+      db.query.mockResolvedValueOnce({
+        rows: [{ id: 1, nome: 'João', email: 'teste@teste.com', senha_hash: 'hash', tipo_perfil: 'CLIENTE' }],
+      });
+      bcrypt.compare.mockResolvedValueOnce(true);
       jwt.sign.mockReturnValueOnce('fake-token');
 
       await authController.login(req, res);
@@ -132,7 +140,7 @@ describe('authController', () => {
 
     test('Deve retornar 200 de sucesso independente de encontrar o usuario ou nao', async () => {
       req.body = { email: 'teste@teste.com' };
-      db.query.mockResolvedValueOnce([[]]);
+      db.query.mockResolvedValueOnce({ rows: [] });
       await authController.forgotPassword(req, res);
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json).toHaveBeenCalledWith({ message: 'Se o e-mail estiver cadastrado, as instruções foram enviadas.' });
@@ -142,7 +150,7 @@ describe('authController', () => {
   describe('getMe', () => {
     test('Deve retornar 404 se o usuário não existir no banco', async () => {
       req.user = { id: 1 };
-      db.query.mockResolvedValueOnce([[]]);
+      db.query.mockResolvedValueOnce({ rows: [] });
       await authController.getMe(req, res);
       expect(res.status).toHaveBeenCalledWith(404);
       expect(res.json).toHaveBeenCalledWith({ error: 'Usuário não encontrado.' });
@@ -157,7 +165,7 @@ describe('authController', () => {
 
     test('Deve retornar os dados do usuário com sucesso', async () => {
       req.user = { id: 1 };
-      db.query.mockResolvedValueOnce([[{ id: 1, nome: 'Maria', tipo_perfil: 'CLIENTE' }]]);
+      db.query.mockResolvedValueOnce({ rows: [{ id: 1, nome: 'Maria', tipo_perfil: 'CLIENTE' }] });
       await authController.getMe(req, res);
       expect(res.status).toHaveBeenCalledWith(200);
       expect(res.json.mock.calls[0][0].nome).toBe('Maria');
@@ -174,8 +182,7 @@ describe('authController.updateMe', () => {
   });
 
   test('Deve atualizar o perfil com sucesso', async () => {
-    db.query.mockResolvedValueOnce([{ affectedRows: 1 }]); // Update
-    db.query.mockResolvedValueOnce([[{ id: 5, nome: 'Novo Nome' }]]); // Select
+    db.query.mockResolvedValueOnce({ rows: [{ id: 5, nome: 'Novo Nome' }] });
     await authController.updateMe(req, res);
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({ id: 5, nome: 'Novo Nome' });

@@ -1,7 +1,6 @@
 const db = require('../config/database');
 
 const couponController = {
-
   // Validar cupom informado pelo cliente
   async validate(req, res) {
     const { codigo } = req.body;
@@ -11,9 +10,9 @@ const couponController = {
     }
 
     try {
-      const [rows] = await db.query(
+      const { rows } = await db.query(
         `SELECT id, codigo, desconto_percentual, desconto_valor, validade, ativo
-         FROM cupons WHERE codigo = ?`,
+         FROM cupons WHERE codigo = $1`,
         [codigo.trim().toUpperCase()]
       );
 
@@ -37,14 +36,13 @@ const couponController = {
         desconto_percentual: cupom.desconto_percentual,
         desconto_valor: cupom.desconto_valor,
         validade: cupom.validade,
-        message: 'Cupom válido!'
+        message: 'Cupom válido!',
       });
-
     } catch (error) {
       console.error('Erro ao validar cupom:', error);
       return res.status(500).json({ error: 'Erro ao validar cupom.' });
     }
-  }
+  },
 };
 
 module.exports = couponController;

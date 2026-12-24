@@ -21,27 +21,27 @@ describe('favoriteController.addFavorite', () => {
   });
 
   test('Deve adicionar aos favoritos com sucesso (201)', async () => {
-    db.query.mockResolvedValueOnce([{ affectedRows: 1 }]);
+    db.query.mockResolvedValueOnce({ rowCount: 1, rows: [] });
 
     await favoriteController.addFavorite(req, res);
 
     expect(db.query).toHaveBeenCalledWith(
-      "INSERT INTO favoritos (usuario_id, produto_id) VALUES (?, ?)",
+      'INSERT INTO favoritos (usuario_id, produto_id) VALUES ($1, $2)',
       [1, 10]
     );
     expect(res.status).toHaveBeenCalledWith(201);
-    expect(res.json).toHaveBeenCalledWith({ message: "Adicionado aos favoritos." });
+    expect(res.json).toHaveBeenCalledWith({ message: 'Adicionado aos favoritos.' });
   });
 
-  test('Deve retornar 200 se o produto já estava nos favoritos (ER_DUP_ENTRY)', async () => {
+  test('Deve retornar 200 se o produto já estava nos favoritos (23505)', async () => {
     const error = new Error('Duplicate Entry');
-    error.code = 'ER_DUP_ENTRY';
+    error.code = '23505';
     db.query.mockRejectedValueOnce(error);
 
     await favoriteController.addFavorite(req, res);
 
     expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith({ message: "Já estava nos favoritos." });
+    expect(res.json).toHaveBeenCalledWith({ message: 'Já estava nos favoritos.' });
   });
 
   test('Deve retornar 500 se houver erro no banco de dados', async () => {
@@ -50,7 +50,7 @@ describe('favoriteController.addFavorite', () => {
     await favoriteController.addFavorite(req, res);
 
     expect(res.status).toHaveBeenCalledWith(500);
-    expect(res.json).toHaveBeenCalledWith({ error: "Erro ao favoritar produto." });
+    expect(res.json).toHaveBeenCalledWith({ error: 'Erro ao favoritar produto.' });
   });
 });
 
@@ -70,16 +70,16 @@ describe('favoriteController.removeFavorite', () => {
   });
 
   test('Deve remover dos favoritos com sucesso (200)', async () => {
-    db.query.mockResolvedValueOnce([{ affectedRows: 1 }]);
+    db.query.mockResolvedValueOnce({ rowCount: 1, rows: [] });
 
     await favoriteController.removeFavorite(req, res);
 
     expect(db.query).toHaveBeenCalledWith(
-      "DELETE FROM favoritos WHERE usuario_id = ? AND produto_id = ?",
+      'DELETE FROM favoritos WHERE usuario_id = $1 AND produto_id = $2',
       [1, 10]
     );
     expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith({ message: "Removido dos favoritos." });
+    expect(res.json).toHaveBeenCalledWith({ message: 'Removido dos favoritos.' });
   });
 
   test('Deve retornar 500 se houver erro no banco de dados', async () => {
@@ -96,7 +96,7 @@ describe('favoriteController.getFavorites', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     req = {
-      user: { id: 1 }
+      user: { id: 1 },
     };
     res = {
       status: jest.fn().mockReturnThis(),
@@ -106,7 +106,7 @@ describe('favoriteController.getFavorites', () => {
 
   test('Deve listar os favoritos com sucesso (200)', async () => {
     const listaMock = [{ id: 1, nome: 'Perfume' }];
-    db.query.mockResolvedValueOnce([listaMock]);
+    db.query.mockResolvedValueOnce({ rows: listaMock });
 
     await favoriteController.getFavorites(req, res);
 

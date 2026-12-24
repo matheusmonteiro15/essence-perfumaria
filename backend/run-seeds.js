@@ -1,40 +1,61 @@
 require('dotenv').config();
-const mysql = require('mysql2/promise');
+const { Client } = require('pg');
 const fs = require('fs');
 const path = require('path');
 
-async function runMegaSeeds() {
-    console.log("🚀 Iniciando a megainjeção de 60 registros da AV3...");
-    
+function buildSslConfig() {
+    if (process.env.DB_SSL === 'false') return false;
+    if (process.env.DB_SSL === 'true') return { rejectUnauthorized: false };
+    if (process.env.DATABASE_URL) {
+        const isLocal = process.env.DATABASE_URL.includes('localhost') || process.env.DATABASE_URL.includes('127.0.0.1');
+        return isLocal ? false : { rejectUnauthorized: false };
+    }
+    const host = process.env.DB_HOST || '127.0.0.1';
+    if (process.env.DB_SOCKET_PATH || host === '127.0.0.1' || host === 'localhost') {
+        return false;
+    }
+    return { rejectUnauthorized: false };
+}
+
+function buildClientConfig() {
+    const ssl = buildSslConfig();
+    if (process.env.DATABASE_URL) {
+        return { connectionString: process.env.DATABASE_URL, ssl };
+    }
+    return {
+        host: process.env.DB_SOCKET_PATH || process.env.DB_HOST || '127.0.0.1',
+        port: Number(process.env.DB_PORT || 5432),
+        user: process.env.DB_USER || 'postgres',
+        password: process.env.DB_PASSWORD || '',
+        database: process.env.DB_NAME || 'essence_db',
+        ssl,
+    };
+}
+
+async function runSeeds() {
+    console.log('🚀 Iniciando a carga unificada de seeds (40 perfumes + 17 tabelas)...');
+
+    const client = new Client(buildClientConfig());
     try {
-        const connection = await mysql.createConnection({
-            host: process.env.DB_HOST || '127.0.0.1',
-            port: process.env.DB_PORT || 3306,
-            user: process.env.DB_USER || 'root',
-            password: process.env.DB_PASSWORD || '',
-            database: process.env.DB_NAME || 'essence_db',
-            ssl: process.env.DB_HOST !== '127.0.0.1' && process.env.DB_HOST !== 'localhost' ? { rejectUnauthorized: false } : undefined,
-            multipleStatements: true 
-        });
-        
-        console.log("✅ Conectado ao servidor MySQL com sucesso!");
+        await client.connect();
+        console.log('✅ Conectado ao PostgreSQL com sucesso!');
 
         const seedsPath = path.join(__dirname, '..', 'database', 'seeds.sql');
         const sqlScript = fs.readFileSync(seedsPath, 'utf8');
 
-        console.log("📜 Analisando o script seeds.sql...");
-        
-        await connection.query(sqlScript);
-        
-        console.log("👑 BOOM! Banco populado com mais de 10 perfis, perfumes, notas e marcas completas!");
-        console.log("Para verificar, acesse o MySQL e dê um SELECT * FROM produtos;");
-        
-        await connection.end();
+        console.log('📜 Aplicando database/seeds.sql...');
+        await client.query(sqlScript);
+
+        const { rows } = await client.query('SELECT COUNT(*)::int AS total FROM produtos');
+        console.log(`👑 Banco populado com sucesso! Total de perfumes no catálogo: ${rows[0].total}.`);
+
+        await client.end();
         process.exit(0);
     } catch (error) {
-        console.error("❌ Erro fatal ao rodar as seeds da AV3:\n", error);
+        console.error('❌ Erro ao rodar as seeds no PostgreSQL:\n', error);
+        await client.end().catch(() => {});
         process.exit(1);
     }
 }
 
-runMegaSeeds();
+runSeeds();

@@ -24,9 +24,7 @@ describe('Integração: Rota Admin de Pedidos', () => {
   });
 
   test('PATCH /api/orders/admin/:id/status - Deve retornar 401 caso não seja fornecido Token', async () => {
-    const response = await request(app)
-      .patch('/api/orders/admin/1/status')
-      .send({ status: 'ENVIADO' });
+    const response = await request(app).patch('/api/orders/admin/1/status').send({ status: 'ENVIADO' });
 
     expect(response.status).toBe(401);
   });
@@ -42,9 +40,9 @@ describe('Integração: Rota Admin de Pedidos', () => {
   });
 
   test('PATCH /api/orders/admin/:id/status - Deve permitir acesso a usuário ADMIN e atualizar com sucesso', async () => {
-    db.query.mockResolvedValueOnce([[{ id: 1, status: 'PAGO' }]]); // SELECT pedido existente
-    db.query.mockResolvedValueOnce([{ affectedRows: 1 }]); // Mock do UPDATE
-    db.query.mockResolvedValueOnce([{ affectedRows: 1 }]); // Mock do log de auditoria
+    db.query.mockResolvedValueOnce({ rows: [{ id: 1, status: 'PAGO' }] });
+    db.query.mockResolvedValueOnce({ rowCount: 1, rows: [] });
+    db.query.mockResolvedValueOnce({ rowCount: 1, rows: [] });
 
     const response = await request(app)
       .patch('/api/orders/admin/1/status')

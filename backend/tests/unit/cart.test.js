@@ -22,7 +22,7 @@ describe('cartController.addItem', () => {
 
   test('Deve retornar 404 se a variação de produto não for encontrada ou estiver inativa', async () => {
     req.body = { variacao_id: 1, quantidade: 1 };
-    db.query.mockResolvedValueOnce([[]]); // Variação vazia
+    db.query.mockResolvedValueOnce({ rows: [] });
 
     await cartController.addItem(req, res);
 
@@ -32,35 +32,35 @@ describe('cartController.addItem', () => {
 
   test('Deve retornar 400 se a quantidade solicitada exceder o estoque disponível', async () => {
     req.body = { variacao_id: 1, quantidade: 10 };
-    db.query.mockResolvedValueOnce([[{ id: 1, estoque_qtd: 5, nome: 'Perfume A', volume_ml: 100 }]]);
+    db.query.mockResolvedValueOnce({ rows: [{ id: 1, estoque_qtd: 5, nome: 'Perfume A', volume_ml: 100 }] });
 
     await cartController.addItem(req, res);
 
     expect(res.status).toHaveBeenCalledWith(400);
     expect(res.json).toHaveBeenCalledWith({
-      error: 'Quantidade excede o estoque. Só temos 5 unidades do Perfume A (100ml).'
+      error: 'Quantidade excede o estoque. Só temos 5 unidades do Perfume A (100ml).',
     });
   });
 
   test('Deve criar um carrinho caso o usuário não possua um e inserir o item', async () => {
     req.body = { variacao_id: 1, quantidade: 2 };
-    
+
     // 1. SELECT variacao
-    db.query.mockResolvedValueOnce([[{ id: 1, estoque_qtd: 10, nome: 'Perfume A', volume_ml: 100 }]]);
+    db.query.mockResolvedValueOnce({ rows: [{ id: 1, estoque_qtd: 10, nome: 'Perfume A', volume_ml: 100 }] });
     // 2. SELECT carrinho (vazio)
-    db.query.mockResolvedValueOnce([[]]);
-    // 3. INSERT carrinho (cria novo)
-    db.query.mockResolvedValueOnce([{ insertId: 42 }]);
+    db.query.mockResolvedValueOnce({ rows: [] });
+    // 3. INSERT carrinho RETURNING id
+    db.query.mockResolvedValueOnce({ rows: [{ id: 42 }] });
     // 4. SELECT itens_carrinho (vazio)
-    db.query.mockResolvedValueOnce([[]]);
+    db.query.mockResolvedValueOnce({ rows: [] });
     // 5. INSERT itens_carrinho
-    db.query.mockResolvedValueOnce([{ affectedRows: 1 }]);
+    db.query.mockResolvedValueOnce({ rowCount: 1, rows: [] });
 
     await cartController.addItem(req, res);
 
-    expect(db.query).toHaveBeenCalledWith('INSERT INTO carrinho (usuario_id) VALUES (?)', [5]);
+    expect(db.query).toHaveBeenCalledWith('INSERT INTO carrinho (usuario_id) VALUES ($1) RETURNING id', [5]);
     expect(db.query).toHaveBeenCalledWith(
-      'INSERT INTO itens_carrinho (carrinho_id, variacao_id, quantidade) VALUES (?, ?, ?)',
+      'INSERT INTO itens_carrinho (carrinho_id, variacao_id, quantidade) VALUES ($1, $2, $3)',
       [42, 1, 2]
     );
     expect(res.status).toHaveBeenCalledWith(200);
@@ -71,18 +71,18 @@ describe('cartController.addItem', () => {
     req.body = { variacao_id: 1, quantidade: 2 };
 
     // 1. SELECT variacao
-    db.query.mockResolvedValueOnce([[{ id: 1, estoque_qtd: 10, nome: 'Perfume A', volume_ml: 100 }]]);
+    db.query.mockResolvedValueOnce({ rows: [{ id: 1, estoque_qtd: 10, nome: 'Perfume A', volume_ml: 100 }] });
     // 2. SELECT carrinho (existe, id = 42)
-    db.query.mockResolvedValueOnce([[{ id: 42 }]]);
+    db.query.mockResolvedValueOnce({ rows: [{ id: 42 }] });
     // 3. SELECT itens_carrinho (já existe, quantidade = 3)
-    db.query.mockResolvedValueOnce([[{ quantidade: 3 }]]);
+    db.query.mockResolvedValueOnce({ rows: [{ quantidade: 3 }] });
     // 4. UPDATE itens_carrinho (quantidade atualizada para 5)
-    db.query.mockResolvedValueOnce([{ affectedRows: 1 }]);
+    db.query.mockResolvedValueOnce({ rowCount: 1, rows: [] });
 
     await cartController.addItem(req, res);
 
     expect(db.query).toHaveBeenCalledWith(
-      'UPDATE itens_carrinho SET quantidade = ? WHERE carrinho_id = ? AND variacao_id = ?',
+      'UPDATE itens_carrinho SET quantidade = $1 WHERE carrinho_id = $2 AND variacao_id = $3',
       [5, 42, 1]
     );
     expect(res.status).toHaveBeenCalledWith(200);
@@ -93,11 +93,11 @@ describe('cartController.addItem', () => {
     req.body = { variacao_id: 1, quantidade: 4 };
 
     // 1. SELECT variacao (estoque = 5)
-    db.query.mockResolvedValueOnce([[{ id: 1, estoque_qtd: 5, nome: 'Perfume A', volume_ml: 100 }]]);
+    db.query.mockResolvedValueOnce({ rows: [{ id: 1, estoque_qtd: 5, nome: 'Perfume A', volume_ml: 100 }] });
     // 2. SELECT carrinho (existe, id = 42)
-    db.query.mockResolvedValueOnce([[{ id: 42 }]]);
+    db.query.mockResolvedValueOnce({ rows: [{ id: 42 }] });
     // 3. SELECT itens_carrinho (já existe, quantidade = 3)
-    db.query.mockResolvedValueOnce([[{ quantidade: 3 }]]); // Soma: 3 + 4 = 7, excede o estoque de 5
+    db.query.mockResolvedValueOnce({ rows: [{ quantidade: 3 }] });
 
     await cartController.addItem(req, res);
 
@@ -140,10 +140,19 @@ describe('cartController.updateItemQuantity', () => {
     expect(res.json).toHaveBeenCalledWith({ error: 'A quantidade deve ser maior que zero.' });
   });
 
+  test('Deve retornar 404 se a variação não for encontrada', async () => {
+    req.body.quantidade = 5;
+    db.query.mockResolvedValueOnce({ rows: [] });
+
+    await cartController.updateItemQuantity(req, res);
+
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledWith({ error: 'Variação não encontrada.' });
+  });
+
   test('Deve retornar 400 se a nova quantidade exceder o estoque da variacao', async () => {
     req.body.quantidade = 15;
-    // SELECT estoque da variacao (estoque = 10)
-    db.query.mockResolvedValueOnce([[{ estoque_qtd: 10 }]]);
+    db.query.mockResolvedValueOnce({ rows: [{ estoque_qtd: 10 }] });
 
     await cartController.updateItemQuantity(req, res);
 
@@ -153,10 +162,8 @@ describe('cartController.updateItemQuantity', () => {
 
   test('Deve atualizar a quantidade com sucesso', async () => {
     req.body.quantidade = 5;
-    // SELECT estoque da variacao (estoque = 10)
-    db.query.mockResolvedValueOnce([[{ estoque_qtd: 10 }]]);
-    // UPDATE itens_carrinho
-    db.query.mockResolvedValueOnce([{ affectedRows: 1 }]);
+    db.query.mockResolvedValueOnce({ rows: [{ estoque_qtd: 10 }] });
+    db.query.mockResolvedValueOnce({ rowCount: 1, rows: [] });
 
     await cartController.updateItemQuantity(req, res);
 
@@ -193,16 +200,16 @@ describe('cartController.getCart', () => {
   test('Deve retornar os itens e o total calculado', async () => {
     const mockItems = [
       { subtotal: '150.00', produto_nome: 'Perfume A' },
-      { subtotal: '50.00', produto_nome: 'Perfume B' }
+      { subtotal: '50.00', produto_nome: 'Perfume B' },
     ];
-    db.query.mockResolvedValueOnce([mockItems]);
+    db.query.mockResolvedValueOnce({ rows: mockItems });
 
     await cartController.getCart(req, res);
 
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({
       itens: mockItems,
-      total: 200 // 150 + 50
+      total: 200,
     });
   });
 });
@@ -223,7 +230,7 @@ describe('cartController.removeItem', () => {
   });
 
   test('Deve remover item com sucesso', async () => {
-    db.query.mockResolvedValueOnce([{ affectedRows: 1 }]);
+    db.query.mockResolvedValueOnce({ rowCount: 1, rows: [] });
     await cartController.removeItem(req, res);
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({ message: 'Item removido com sucesso.' });

@@ -21,37 +21,39 @@ describe('dashboardController.getMetrics', () => {
     // Mock de todas as 14 queries paralelas do Promise.all
     db.query
       // KPIs
-      .mockResolvedValueOnce([[{ faturamento: 150000 }]])         // faturamento
-      .mockResolvedValueOnce([[{ total: 42 }]])                    // totalPedidos
-      .mockResolvedValueOnce([[{ ticket_medio: 3571 }]])           // ticketMedio
-      .mockResolvedValueOnce([[{ total: 120 }]])                   // totalClientes
-      .mockResolvedValueOnce([[{ total: 17 }]])                    // totalProdutos
-      .mockResolvedValueOnce([[{ total: 500 }]])                   // totalEstoque
+      .mockResolvedValueOnce({ rows: [{ faturamento: 150000 }] })
+      .mockResolvedValueOnce({ rows: [{ total: 42 }] })
+      .mockResolvedValueOnce({ rows: [{ ticket_medio: 3571 }] })
+      .mockResolvedValueOnce({ rows: [{ total: 120 }] })
+      .mockResolvedValueOnce({ rows: [{ total: 40 }] })
+      .mockResolvedValueOnce({ rows: [{ total: 500 }] })
       // Gráficos
-      .mockResolvedValueOnce([[{ mes: '2026-05', quantidade: 10, faturamento: 50000 }]])  // vendasPorMes
-      .mockResolvedValueOnce([[{ status: 'PAGO', quantidade: 20 }, { status: 'ENVIADO', quantidade: 15 }]])  // statusPedidos
-      .mockResolvedValueOnce([[{ categoria: 'Nicho', total_vendido: 30 }]])  // topCategorias
+      .mockResolvedValueOnce({ rows: [{ mes: '2026-05', quantidade: 10, faturamento: 50000 }] })
+      .mockResolvedValueOnce({ rows: [{ status: 'PAGO', quantidade: 20 }, { status: 'ENVIADO', quantidade: 15 }] })
+      .mockResolvedValueOnce({ rows: [{ categoria: 'Nicho', total_vendido: 30 }] })
       // Tabelas
-      .mockResolvedValueOnce([[{ nome: 'Sauvage', marca: 'Dior', total_vendido: 15, receita: 11250 }]])  // topVendidos
-      .mockResolvedValueOnce([[{ nome: 'Aventus', marca: 'Creed', total_favoritos: 8 }]])  // topFavoritados
-      .mockResolvedValueOnce([[{ numero_pedido: 'PED-001', cliente: 'João', valor_total: 850, status: 'PAGO', data: '2026-06-09', forma_pagamento: 'PIX' }]])  // pedidosRecentes
-      .mockResolvedValueOnce([[{ nome: 'Oud Wood', marca: 'Tom Ford', volume_ml: 100, estoque_qtd: 2, preco: 2490 }]])  // estoqueBaixo
-      .mockResolvedValueOnce([[{ status_anterior: 'PAGO', status_novo: 'ENVIADO', admin_nome: 'Admin', data_alteracao: '2026-06-09', numero_pedido: 'PED-001' }]]);  // ultimosLogs
+      .mockResolvedValueOnce({ rows: [{ nome: 'Sauvage', marca: 'Dior', total_vendido: 15, receita: 11250 }] })
+      .mockResolvedValueOnce({ rows: [{ nome: 'Aventus', marca: 'Creed', total_favoritos: 8 }] })
+      .mockResolvedValueOnce({
+        rows: [{ numero_pedido: 'PED-001', cliente: 'João', valor_total: 850, status: 'PAGO', data: '2026-06-09', forma_pagamento: 'PIX' }],
+      })
+      .mockResolvedValueOnce({ rows: [{ nome: 'Oud Wood', marca: 'Tom Ford', volume_ml: 100, estoque_qtd: 2, preco: 2490 }] })
+      .mockResolvedValueOnce({
+        rows: [{ status_anterior: 'PAGO', status_novo: 'ENVIADO', admin_nome: 'Admin', data_alteracao: '2026-06-09', numero_pedido: 'PED-001' }],
+      });
 
     await dashboardController.getMetrics(req, res);
 
     expect(res.status).toHaveBeenCalledWith(200);
     const responseData = res.json.mock.calls[0][0];
 
-    // Validar KPIs
     expect(responseData.kpis.faturamento).toBe(150000);
     expect(responseData.kpis.totalPedidos).toBe(42);
     expect(responseData.kpis.ticketMedio).toBe(3571);
     expect(responseData.kpis.totalClientes).toBe(120);
-    expect(responseData.kpis.totalProdutos).toBe(17);
+    expect(responseData.kpis.totalProdutos).toBe(40);
     expect(responseData.kpis.totalEstoque).toBe(500);
 
-    // Validar estrutura dos arrays
     expect(responseData.vendasPorMes).toHaveLength(1);
     expect(responseData.statusPedidos).toHaveLength(2);
     expect(responseData.topCategorias).toHaveLength(1);
@@ -73,26 +75,27 @@ describe('dashboardController.getMetrics', () => {
 
   test('Deve converter corretamente valores numéricos com Number()', async () => {
     db.query
-      .mockResolvedValueOnce([[{ faturamento: '99999.50' }]])  // String vinda do MySQL
-      .mockResolvedValueOnce([[{ total: 5 }]])
-      .mockResolvedValueOnce([[{ ticket_medio: '19999.90' }]])
-      .mockResolvedValueOnce([[{ total: 3 }]])
-      .mockResolvedValueOnce([[{ total: 10 }]])
-      .mockResolvedValueOnce([[{ total: '250' }]])  // String
-      .mockResolvedValueOnce([[]])
-      .mockResolvedValueOnce([[]])
-      .mockResolvedValueOnce([[]])
-      .mockResolvedValueOnce([[]])
-      .mockResolvedValueOnce([[]])
-      .mockResolvedValueOnce([[]])
-      .mockResolvedValueOnce([[]])
-      .mockResolvedValueOnce([[]]);
+      .mockResolvedValueOnce({ rows: [{ faturamento: '99999.50' }] })
+      .mockResolvedValueOnce({ rows: [{ total: '5' }] })
+      .mockResolvedValueOnce({ rows: [{ ticket_medio: '19999.90' }] })
+      .mockResolvedValueOnce({ rows: [{ total: '3' }] })
+      .mockResolvedValueOnce({ rows: [{ total: '10' }] })
+      .mockResolvedValueOnce({ rows: [{ total: '250' }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] });
 
     await dashboardController.getMetrics(req, res);
 
     expect(res.status).toHaveBeenCalledWith(200);
     const data = res.json.mock.calls[0][0];
     expect(data.kpis.faturamento).toBe(99999.5);
+    expect(data.kpis.totalPedidos).toBe(5);
     expect(data.kpis.totalEstoque).toBe(250);
     expect(typeof data.kpis.ticketMedio).toBe('number');
   });

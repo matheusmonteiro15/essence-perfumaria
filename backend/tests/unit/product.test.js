@@ -3,7 +3,7 @@ const db = require('../../src/config/database');
 
 jest.mock('../../src/config/database', () => ({
   query: jest.fn(),
-  getConnection: jest.fn(),
+  connect: jest.fn(),
 }));
 
 describe('productController.seedDependencies', () => {
@@ -19,14 +19,16 @@ describe('productController.seedDependencies', () => {
   });
 
   test('Deve injetar dependências com sucesso', async () => {
-    db.query.mockResolvedValue([{ affectedRows: 1 }]);
+    db.query.mockResolvedValue({ rowCount: 1, rows: [] });
 
     await productController.seedDependencies(req, res);
 
     expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-      message: expect.stringContaining('Dependências Base injetadas'),
-    }));
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining('Dependências Base injetadas'),
+      })
+    );
   });
 
   test('Deve retornar 500 se o seed falhar', async () => {
@@ -53,9 +55,9 @@ describe('productController.getMenuFilters', () => {
 
   test('Deve retornar categorias, marcas e famílias como arrays de nomes', async () => {
     db.query
-      .mockResolvedValueOnce([[{ nome: 'Alta Perfumaria' }, { nome: 'Nicho' }]])
-      .mockResolvedValueOnce([[{ nome: 'Chanel' }, { nome: 'Dior' }]])
-      .mockResolvedValueOnce([[{ nome: 'Amadeirado' }, { nome: 'Floral' }]]);
+      .mockResolvedValueOnce({ rows: [{ nome: 'Alta Perfumaria' }, { nome: 'Nicho' }] })
+      .mockResolvedValueOnce({ rows: [{ nome: 'Chanel' }, { nome: 'Dior' }] })
+      .mockResolvedValueOnce({ rows: [{ nome: 'Amadeirado' }, { nome: 'Floral' }] });
 
     await productController.getMenuFilters(req, res);
 
@@ -93,7 +95,7 @@ describe('productController.getProducts', () => {
       { id: 1, nome: 'Sauvage', marca: 'Dior', preco: 750, estoque_qtd: 50 },
       { id: 2, nome: 'Bleu de Chanel', marca: 'Chanel', preco: 850, estoque_qtd: 30 },
     ];
-    db.query.mockResolvedValueOnce([mockProdutos]);
+    db.query.mockResolvedValueOnce({ rows: mockProdutos });
 
     await productController.getProducts(req, res);
 
@@ -103,12 +105,11 @@ describe('productController.getProducts', () => {
 
   test('Deve incluir inativos quando all=true', async () => {
     req.query.all = 'true';
-    db.query.mockResolvedValueOnce([[{ id: 1, nome: 'Produto Inativo', ativo: false }]]);
+    db.query.mockResolvedValueOnce({ rows: [{ id: 1, nome: 'Produto Inativo', ativo: false }] });
 
     await productController.getProducts(req, res);
 
     expect(res.status).toHaveBeenCalledWith(200);
-    // Verifica se a query NÃO contém WHERE ativo (porque all=true)
     const queryUsada = db.query.mock.calls[0][0];
     expect(queryUsada).not.toContain('WHERE p.ativo = TRUE');
   });
@@ -137,8 +138,13 @@ describe('productController.getProductById', () => {
 
   test('Deve retornar o produto com suas variações', async () => {
     db.query
-      .mockResolvedValueOnce([[{ id: 1, nome: 'Sauvage', marca: 'Dior', categoria: 'Designer' }]])
-      .mockResolvedValueOnce([[{ id: 10, volume_ml: 60, preco: 750, estoque_qtd: 50 }, { id: 11, volume_ml: 100, preco: 1100, estoque_qtd: 50 }]]);
+      .mockResolvedValueOnce({ rows: [{ id: 1, nome: 'Sauvage', marca: 'Dior', categoria: 'Designer' }] })
+      .mockResolvedValueOnce({
+        rows: [
+          { id: 10, volume_ml: 60, preco: 750, estoque_qtd: 50 },
+          { id: 11, volume_ml: 100, preco: 1100, estoque_qtd: 50 },
+        ],
+      });
 
     await productController.getProductById(req, res);
 
@@ -150,8 +156,8 @@ describe('productController.getProductById', () => {
 
   test('Deve incluir produto inativo na busca por id se all=true', async () => {
     req.query.all = 'true';
-    db.query.mockResolvedValueOnce([[{ id: 1, nome: 'Inativo' }]]); // select produto
-    db.query.mockResolvedValueOnce([[]]); // select variacoes
+    db.query.mockResolvedValueOnce({ rows: [{ id: 1, nome: 'Inativo' }] });
+    db.query.mockResolvedValueOnce({ rows: [] });
 
     await productController.getProductById(req, res);
 
@@ -161,7 +167,7 @@ describe('productController.getProductById', () => {
   });
 
   test('Deve retornar 404 se o produto não for encontrado', async () => {
-    db.query.mockResolvedValueOnce([[]]);
+    db.query.mockResolvedValueOnce({ rows: [] });
 
     await productController.getProductById(req, res);
 
@@ -180,24 +186,30 @@ describe('productController.getProductById', () => {
 });
 
 describe('productController.createProduct', () => {
-  let req, res, mockConnection;
+  let req, res, mockClient;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockConnection = {
-      beginTransaction: jest.fn(),
+    mockClient = {
       query: jest.fn(),
-      commit: jest.fn(),
-      rollback: jest.fn(),
       release: jest.fn(),
     };
-    db.getConnection.mockResolvedValue(mockConnection);
+    db.connect.mockResolvedValue(mockClient);
 
     req = {
       body: {
-        nome: 'Novo Perfume', marca_id: 1, categoria_id: 1, familia_olfativa_id: 1,
-        preco: 500, estoque_qtd: 20, descricao: 'Desc', ingredientes: 'Ing', ocasiao_ideal: 'Noite',
-        topo: 'Limão', coracao: 'Rosa', base: 'Sândalo',
+        nome: 'Novo Perfume',
+        marca_id: 1,
+        categoria_id: 1,
+        familia_olfativa_id: 1,
+        preco: 500,
+        estoque_qtd: 20,
+        descricao: 'Desc',
+        ingredientes: 'Ing',
+        ocasiao_ideal: 'Noite',
+        topo: 'Limão',
+        coracao: 'Rosa',
+        base: 'Sândalo',
       },
     };
     res = {
@@ -207,14 +219,16 @@ describe('productController.createProduct', () => {
   });
 
   test('Deve criar produto com notas olfativas e retornar 201', async () => {
-    mockConnection.query
-      .mockResolvedValueOnce([{ insertId: 99 }])  // INSERT produto
-      .mockResolvedValueOnce([{ affectedRows: 1 }])  // INSERT variação
-      .mockResolvedValueOnce([{ affectedRows: 1 }]); // INSERT notas
+    mockClient.query
+      .mockResolvedValueOnce({ rows: [] }) // BEGIN
+      .mockResolvedValueOnce({ rows: [{ id: 99 }] }) // INSERT produto RETURNING id
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] }) // INSERT variação
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] }) // INSERT notas
+      .mockResolvedValueOnce({ rows: [] }); // COMMIT
 
     await productController.createProduct(req, res);
 
-    expect(mockConnection.commit).toHaveBeenCalled();
+    expect(mockClient.query).toHaveBeenCalledWith('COMMIT');
     expect(res.status).toHaveBeenCalledWith(201);
     expect(res.json).toHaveBeenCalledWith({
       message: 'Perfume cadastrado com sucesso!',
@@ -227,41 +241,43 @@ describe('productController.createProduct', () => {
     req.body.coracao = null;
     req.body.base = null;
 
-    mockConnection.query
-      .mockResolvedValueOnce([{ insertId: 100 }])  // INSERT produto
-      .mockResolvedValueOnce([{ affectedRows: 1 }]);  // INSERT variação
+    mockClient.query
+      .mockResolvedValueOnce({ rows: [] }) // BEGIN
+      .mockResolvedValueOnce({ rows: [{ id: 100 }] }) // INSERT produto RETURNING id
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] }) // INSERT variação
+      .mockResolvedValueOnce({ rows: [] }); // COMMIT
 
     await productController.createProduct(req, res);
 
-    expect(mockConnection.commit).toHaveBeenCalled();
-    expect(mockConnection.query).toHaveBeenCalledTimes(2); // Sem INSERT notas
+    expect(mockClient.query).toHaveBeenCalledWith('COMMIT');
+    expect(mockClient.query).toHaveBeenCalledTimes(4); // BEGIN + produto + variação + COMMIT
     expect(res.status).toHaveBeenCalledWith(201);
   });
 
   test('Deve fazer rollback e retornar 500 se o INSERT falhar', async () => {
-    mockConnection.query.mockRejectedValueOnce(new Error('FK violation'));
+    mockClient.query
+      .mockResolvedValueOnce({ rows: [] }) // BEGIN
+      .mockRejectedValueOnce(new Error('FK violation'))
+      .mockResolvedValueOnce({ rows: [] }); // ROLLBACK
 
     await productController.createProduct(req, res);
 
-    expect(mockConnection.rollback).toHaveBeenCalled();
-    expect(mockConnection.release).toHaveBeenCalled();
+    expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
+    expect(mockClient.release).toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(500);
   });
 });
 
 describe('productController.updateProduct', () => {
-  let req, res, mockConnection;
+  let req, res, mockClient;
 
   beforeEach(() => {
     jest.clearAllMocks();
-    mockConnection = {
-      beginTransaction: jest.fn(),
+    mockClient = {
       query: jest.fn(),
-      commit: jest.fn(),
-      rollback: jest.fn(),
       release: jest.fn(),
     };
-    db.getConnection.mockResolvedValue(mockConnection);
+    db.connect.mockResolvedValue(mockClient);
 
     req = { params: { id: 1 }, body: {} };
     res = {
@@ -272,69 +288,92 @@ describe('productController.updateProduct', () => {
 
   test('Deve atualizar nome do produto com sucesso', async () => {
     req.body.nome = 'Novo Nome';
-    mockConnection.query.mockResolvedValueOnce([{ affectedRows: 1 }]);
+    mockClient.query
+      .mockResolvedValueOnce({ rows: [] }) // BEGIN
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] }) // UPDATE
+      .mockResolvedValueOnce({ rows: [] }); // COMMIT
 
     await productController.updateProduct(req, res);
 
-    expect(mockConnection.commit).toHaveBeenCalled();
+    expect(mockClient.query).toHaveBeenCalledWith('COMMIT');
     expect(res.status).toHaveBeenCalledWith(200);
     expect(res.json).toHaveBeenCalledWith({ message: 'Produto atualizado com sucesso!' });
   });
 
   test('Deve desativar produto (ativo = false)', async () => {
     req.body.ativo = false;
-    mockConnection.query.mockResolvedValueOnce([{ affectedRows: 1 }]);
+    mockClient.query
+      .mockResolvedValueOnce({ rows: [] }) // BEGIN
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] }) // UPDATE
+      .mockResolvedValueOnce({ rows: [] }); // COMMIT
 
     await productController.updateProduct(req, res);
 
-    expect(mockConnection.commit).toHaveBeenCalled();
-    expect(mockConnection.query).toHaveBeenCalledWith(
-      expect.stringContaining('ativo = ?'),
-      expect.arrayContaining([0, 1])
+    expect(mockClient.query).toHaveBeenCalledWith('COMMIT');
+    expect(mockClient.query).toHaveBeenCalledWith(
+      expect.stringContaining('ativo = $1'),
+      [false, 1]
     );
   });
 
   test('Deve atualizar todos os campos do produto (branch coverage)', async () => {
     req.body = {
-      descricao: 'D', ingredientes: 'I', ocasiao_ideal: 'O', ativo: true
+      descricao: 'D',
+      ingredientes: 'I',
+      ocasiao_ideal: 'O',
+      ativo: true,
     };
-    mockConnection.query.mockResolvedValueOnce([{ affectedRows: 1 }]);
+    mockClient.query
+      .mockResolvedValueOnce({ rows: [] }) // BEGIN
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] }) // UPDATE
+      .mockResolvedValueOnce({ rows: [] }); // COMMIT
+
     await productController.updateProduct(req, res);
-    expect(mockConnection.commit).toHaveBeenCalled();
-    expect(mockConnection.query).toHaveBeenCalledWith(
-      expect.stringContaining('descricao = ?'),
+    expect(mockClient.query).toHaveBeenCalledWith('COMMIT');
+    expect(mockClient.query).toHaveBeenCalledWith(
+      expect.stringContaining('descricao = $1'),
       expect.any(Array)
     );
   });
 
-  test('Deve atualizar variações de preço e estoque', async () => {
+  test('Deve atualizar variações de preço e estoque com parâmetros seguros', async () => {
     req.body.variacoes = [{ id: 10, preco: 999, estoque_qtd: 50 }];
-    mockConnection.query.mockResolvedValueOnce([{ affectedRows: 1 }]); // UPDATE variação
+    mockClient.query
+      .mockResolvedValueOnce({ rows: [] }) // BEGIN
+      .mockResolvedValueOnce({ rowCount: 1, rows: [] }) // UPDATE variação
+      .mockResolvedValueOnce({ rows: [] }); // COMMIT
 
     await productController.updateProduct(req, res);
 
-    expect(mockConnection.commit).toHaveBeenCalled();
+    expect(mockClient.query).toHaveBeenCalledWith(
+      'UPDATE produto_variacoes SET preco = $1, estoque_qtd = $2 WHERE id = $3 AND produto_id = $4',
+      [999, 50, 10, 1]
+    );
+    expect(mockClient.query).toHaveBeenCalledWith('COMMIT');
     expect(res.status).toHaveBeenCalledWith(200);
   });
 
   test('Deve atualizar variações passando apenas preco ou apenas estoque', async () => {
     req.body.variacoes = [
       { id: 10, preco: 999 },
-      { id: 11, estoque_qtd: 50 }
+      { id: 11, estoque_qtd: 50 },
     ];
-    mockConnection.query.mockResolvedValue([{ affectedRows: 1 }]);
+    mockClient.query.mockResolvedValue({ rowCount: 1, rows: [] });
     await productController.updateProduct(req, res);
-    expect(mockConnection.commit).toHaveBeenCalled();
+    expect(mockClient.query).toHaveBeenCalledWith('COMMIT');
   });
 
   test('Deve fazer rollback se o update falhar', async () => {
     req.body.nome = 'Teste';
-    mockConnection.query.mockRejectedValueOnce(new Error('SQL Error'));
+    mockClient.query
+      .mockResolvedValueOnce({ rows: [] }) // BEGIN
+      .mockRejectedValueOnce(new Error('SQL Error'))
+      .mockResolvedValueOnce({ rows: [] }); // ROLLBACK
 
     await productController.updateProduct(req, res);
 
-    expect(mockConnection.rollback).toHaveBeenCalled();
-    expect(mockConnection.release).toHaveBeenCalled();
+    expect(mockClient.query).toHaveBeenCalledWith('ROLLBACK');
+    expect(mockClient.release).toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(500);
   });
 });

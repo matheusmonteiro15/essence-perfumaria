@@ -23,30 +23,30 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">100% </span>
+                <span class="strong">97.1% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>65/65</span>
+                <span class='fraction'>67/69</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">96.42% </span>
+                <span class="strong">87.5% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>27/28</span>
+                <span class='fraction'>28/32</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">100% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>6/6</span>
+                <span class='fraction'>7/7</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">100% </span>
+                <span class="strong">98.5% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>64/64</span>
+                <span class='fraction'>66/67</span>
             </div>
         
             
@@ -235,7 +235,12 @@
 <a name='L170'></a><a href='#L170'>170</a>
 <a name='L171'></a><a href='#L171'>171</a>
 <a name='L172'></a><a href='#L172'>172</a>
-<a name='L173'></a><a href='#L173'>173</a></td><td class="line-coverage quiet"><span class="cline-any cline-yes">6x</span>
+<a name='L173'></a><a href='#L173'>173</a>
+<a name='L174'></a><a href='#L174'>174</a>
+<a name='L175'></a><a href='#L175'>175</a>
+<a name='L176'></a><a href='#L176'>176</a>
+<a name='L177'></a><a href='#L177'>177</a>
+<a name='L178'></a><a href='#L178'>178</a></td><td class="line-coverage quiet"><span class="cline-any cline-yes">6x</span>
 <span class="cline-any cline-yes">6x</span>
 <span class="cline-any cline-yes">6x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -244,6 +249,14 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">38x</span>
 <span class="cline-any cline-yes">33x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">6x</span>
@@ -291,8 +304,8 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -340,7 +353,6 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -360,7 +372,6 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">1x</span>
-<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-yes">1x</span>
@@ -394,7 +405,6 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-yes">1x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -418,6 +428,14 @@ function sanitizeInput(str) {
   return str.replace(/&lt;[^&gt;]*&gt;/g, '').trim();
 }
 &nbsp;
+function getJwtSecret() {
+  <span class="missing-if-branch" title="if path not taken" >I</span>if (process.env.JWT_SECRET) <span class="cstat-no" title="statement not covered" >return process.env.JWT_SECRET;</span>
+  <span class="missing-if-branch" title="if path not taken" >I</span>if (process.env.NODE_ENV === 'production') {
+<span class="cstat-no" title="statement not covered" >    throw new Error('JWT_SECRET não configurado em produção.');</span>
+  }
+  return 'fallback_secret_inseguro';
+}
+&nbsp;
 const authController = {
   // US01: Cadastro de nova conta
   async register(req, res) {
@@ -430,26 +448,26 @@ const authController = {
 &nbsp;
     // VALIDAÇÕES AV3: Formato do email e Segurança da Senha
     if (!email || !email.includes('@')) {
-      return res.status(400).json({ error: "Por favor, forneça um e-mail em formato válido." });
+      return res.status(400).json({ error: 'Por favor, forneça um e-mail em formato válido.' });
     }
-    
+&nbsp;
     if (!senha || senha.length &lt; 8) {
-      return res.status(400).json({ error: "Por motivos de segurança, a senha deve ter no mínimo 8 caracteres." });
+      return res.status(400).json({ error: 'Por motivos de segurança, a senha deve ter no mínimo 8 caracteres.' });
     }
 &nbsp;
     if (!cpf || cpf.length !== 11) {
-      return res.status(400).json({ error: "O CPF do cliente deve conter exatamente 11 dígitos numéricos." });
+      return res.status(400).json({ error: 'O CPF do cliente deve conter exatamente 11 dígitos numéricos.' });
     }
 &nbsp;
     try {
       // 1. Validação: Checar se e-mail ou CPF já existem
-      const [existingUser] = await db.query(
-        "SELECT id FROM usuarios WHERE email = ? OR cpf = ?",
+      const { rows: existingUser } = await db.query(
+        'SELECT id FROM usuarios WHERE email = $1 OR cpf = $2',
         [email, cpf]
       );
 &nbsp;
       if (existingUser.length &gt; 0) {
-        return res.status(409).json({ error: "E-mail ou CPF já cadastrado." });
+        return res.status(409).json({ error: 'E-mail ou CPF já cadastrado.' });
       }
 &nbsp;
       // 2. Hash da senha
@@ -457,20 +475,20 @@ const authController = {
       const senhaHash = await bcrypt.hash(senha, salt);
 &nbsp;
       // 3. Inserir no Banco de Dados
-      const [result] = await db.query(
-        `INSERT INTO usuarios (nome, email, cpf, senha_hash, data_nascimento) 
-         VALUES (?, ?, ?, ?, ?)`,
-        [nome, email, cpf, senhaHash, data_nascimento]
+      const { rows: result } = await db.query(
+        `INSERT INTO usuarios (nome, email, cpf, senha_hash, data_nascimento)
+         VALUES ($1, $2, $3, $4, $5)
+         RETURNING id`,
+        [nome, email, cpf, senhaHash, data_nascimento || <span class="branch-1 cbranch-no" title="branch not covered" >null]</span>
       );
 &nbsp;
       return res.status(201).json({
-        message: "Usuário cadastrado com sucesso!",
-        userId: result.insertId
+        message: 'Usuário cadastrado com sucesso!',
+        userId: result[0].id,
       });
-&nbsp;
     } catch (error) {
       console.error(error);
-      return res.status(500).json({ error: "Erro interno no servidor ao cadastrar." });
+      return res.status(500).json({ error: 'Erro interno no servidor ao cadastrar.' });
     }
   },
 &nbsp;
@@ -481,40 +499,39 @@ const authController = {
     const senha = req.body.senha;
 &nbsp;
     try {
-      const [users] = await db.query("SELECT * FROM usuarios WHERE email = ?", [email]);
-      
+      const { rows: users } = await db.query('SELECT * FROM usuarios WHERE email = $1', [email]);
+&nbsp;
       if (users.length === 0) {
-        return res.status(401).json({ error: "Credenciais inválidas." });
+        return res.status(401).json({ error: 'Credenciais inválidas.' });
       }
 &nbsp;
       const user = users[0];
       const isValidPassword = await bcrypt.compare(senha, user.senha_hash);
-      
+&nbsp;
       if (!isValidPassword) {
-        return res.status(401).json({ error: "Credenciais inválidas." });
+        return res.status(401).json({ error: 'Credenciais inválidas.' });
       }
 &nbsp;
       // 3. Assinar o JWT Token
       const token = jwt.sign(
         { id: user.id, nome: user.nome, tipo_perfil: user.tipo_perfil },
-        process.env.JWT_SECRET || 'fallback_secret_inseguro',
+        getJwtSecret(),
         { expiresIn: '24h' }
       );
 &nbsp;
       return res.status(200).json({
-        message: "Login bem-sucedido!",
+        message: 'Login bem-sucedido!',
         token,
         user: {
           id: user.id,
           nome: user.nome,
           email: user.email,
-          tipo_perfil: user.tipo_perfil
-        }
+          tipo_perfil: user.tipo_perfil,
+        },
       });
-&nbsp;
     } catch (error) {
       console.error(error);
-      return res.status(500).json({ error: "Erro ao fazer login." });
+      return res.status(500).json({ error: 'Erro ao fazer login.' });
     }
   },
 &nbsp;
@@ -523,38 +540,37 @@ const authController = {
     const email = sanitizeInput(req.body.email);
 &nbsp;
     if (!email) {
-      return res.status(400).json({ error: "E-mail não fornecido." });
+      return res.status(400).json({ error: 'E-mail não fornecido.' });
     }
 &nbsp;
     try {
       // Fazemos a query mas não expomos se a conta existe ou não para evitar User Enumeration
-      await db.query("SELECT id FROM usuarios WHERE email = ?", [email]);
-      
-      // Em um cenário real, enviaríamos um e-mail com token/link
-      return res.status(200).json({ message: "Se o e-mail estiver cadastrado, as instruções foram enviadas." });
+      await db.query('SELECT id FROM usuarios WHERE email = $1', [email]);
 &nbsp;
+      // Em um cenário real, enviaríamos um e-mail com token/link
+      return res.status(200).json({ message: 'Se o e-mail estiver cadastrado, as instruções foram enviadas.' });
     } catch (error) {
-      console.error("Erro na recuperação de senha:", error);
-      return res.status(500).json({ error: "Erro interno ao processar a recuperação de senha." });
+      console.error('Erro na recuperação de senha:', error);
+      return res.status(500).json({ error: 'Erro interno ao processar a recuperação de senha.' });
     }
   },
 &nbsp;
   // Busca dados do próprio perfil
   async getMe(req, res) {
     try {
-      const [users] = await db.query(
-        "SELECT id, nome, email, cpf, data_nascimento, tipo_perfil, criado_em FROM usuarios WHERE id = ?", 
+      const { rows: users } = await db.query(
+        'SELECT id, nome, email, cpf, data_nascimento, tipo_perfil, criado_em FROM usuarios WHERE id = $1',
         [req.user.id]
       );
-      
+&nbsp;
       if (users.length === 0) {
-        return res.status(404).json({ error: "Usuário não encontrado." });
+        return res.status(404).json({ error: 'Usuário não encontrado.' });
       }
 &nbsp;
       return res.status(200).json(users[0]);
     } catch (error) {
       console.error(error);
-      return res.status(500).json({ error: "Erro ao buscar dados do perfil." });
+      return res.status(500).json({ error: 'Erro ao buscar dados do perfil.' });
     }
   },
 &nbsp;
@@ -562,20 +578,19 @@ const authController = {
   async updateMe(req, res) {
     const { nome, data_nascimento } = req.body;
     try {
-      await db.query(
-        "UPDATE usuarios SET nome = ?, data_nascimento = ? WHERE id = ?",
+      const { rows: updated } = await db.query(
+        `UPDATE usuarios
+         SET nome = $1, data_nascimento = $2
+         WHERE id = $3
+         RETURNING id, nome, email, cpf, data_nascimento, tipo_perfil`,
         [nome, data_nascimento || <span class="branch-1 cbranch-no" title="branch not covered" >null,</span> req.user.id]
-      );
-      const [updated] = await db.query(
-        "SELECT id, nome, email, cpf, data_nascimento, tipo_perfil FROM usuarios WHERE id = ?",
-        [req.user.id]
       );
       return res.status(200).json(updated[0]);
     } catch (error) {
       console.error(error);
-      return res.status(500).json({ error: "Erro ao atualizar perfil." });
+      return res.status(500).json({ error: 'Erro ao atualizar perfil.' });
     }
-  }
+  },
 };
 &nbsp;
 module.exports = authController;
@@ -586,7 +601,7 @@ module.exports = authController;
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-06-16T19:44:30.650Z
+                at 2026-12-24T15:15:00.891Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

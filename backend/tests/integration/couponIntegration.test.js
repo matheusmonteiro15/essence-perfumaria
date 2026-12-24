@@ -22,9 +22,7 @@ describe('Integração: Rota de Cupons', () => {
   });
 
   test('POST /api/coupons/validate - Deve retornar 401 caso não seja fornecido Token', async () => {
-    const response = await request(app)
-      .post('/api/coupons/validate')
-      .send({ codigo: 'DESC10' });
+    const response = await request(app).post('/api/coupons/validate').send({ codigo: 'DESC10' });
 
     expect(response.status).toBe(401);
   });
@@ -33,9 +31,11 @@ describe('Integração: Rota de Cupons', () => {
     const validadeFutura = new Date();
     validadeFutura.setDate(validadeFutura.getDate() + 5);
 
-    db.query.mockResolvedValueOnce([[
-      { id: 1, codigo: 'DESC10', desconto_percentual: 10, desconto_valor: null, validade: validadeFutura.toISOString(), ativo: 1 }
-    ]]);
+    db.query.mockResolvedValueOnce({
+      rows: [
+        { id: 1, codigo: 'DESC10', desconto_percentual: 10, desconto_valor: null, validade: validadeFutura.toISOString(), ativo: true },
+      ],
+    });
 
     const response = await request(app)
       .post('/api/coupons/validate')

@@ -1,0 +1,4 @@
+# Backups locais gerados antes de migrações
+backups/
+*.env
+.env
