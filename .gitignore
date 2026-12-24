@@ -1,4 +1,6 @@
 # Backups locais gerados antes de migrações
 backups/
+.firebase/
+.firebaserc
 *.env
 .env

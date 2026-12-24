@@ -1,0 +1,26 @@
+# Ignora arquivos que não devem entrar na imagem Docker nem no upload do Cloud Build
+.git
+.gitignore
+backups/
+frontend/
+.firebase/
+
+# Variáveis de ambiente e segredos NUNCA devem entrar na imagem
+**/.env
+**/.env.*
+
+# Dependências locais, testes e relatórios de cobertura
+**/node_modules
+backend/coverage
+backend/tests
+
+# Documentação pesada e imagens (apenas docs/swagger.json entra na imagem)
+docs/*.png
+docs/*.md
+docs/diagrams/
+README.md
+Plano_de_Testes_Sprint07.md
+last_commit.txt
+firebase.json
+.firebaserc
+.firebaserc.example
